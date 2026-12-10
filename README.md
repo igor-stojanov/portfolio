@@ -2,59 +2,50 @@
 
 A single-page, static portfolio site. Plain HTML5 + CSS3 + vanilla JS - no framework, no build step, no bundler. Any static host will serve it with zero configuration.
 
+Live: https://igor-stojanov.github.io/portfolio/
+
 ```
 /index.html
-/css/style.css
-/js/main.js
-/assets/resume.pdf      # placeholder - replace with your real CV
+/css/redesign.css
+/js/scene.js            # 3D particle scene and scroll logic
+/js/main.js             # contact form (validation, Formspree, toast)
+/assets/resume.pdf      # downloads as "CV_Igor Stojanov.pdf"
 /assets/favicon.svg
 ```
 
+## How the page works
+
+The background is a full-screen WebGL particle scene built with [Three.js](https://threejs.org), loaded from the jsDelivr CDN with a dynamic `import()` (no install, no bundler). Every `<section data-stage>` owns one particle shape, defined in `js/scene.js`:
+
+| Section | Shape |
+|---|---|
+| Introduction | Agent graph (query, planner, LLM, retriever, ...) |
+| DocChat | Stack of pages, one cited page pulled out |
+| ResearchAgent | ReAct loop: think, search, observe, answer |
+| Enterprise work | Sealed cube with three cores |
+| Experience | Career helix, one node per role |
+| Stack and background | Skill clusters as an embedding space |
+| Contact | Two nodes ("you", "igor") joined by strands |
+
+Scrolling between sections morphs the particles from one shape, through a loose cloud, into the next. All text is ordinary HTML, so it stays readable without WebGL and with `prefers-reduced-motion`.
+
+To add or reorder a section, keep the `data-stage` sections and the `STAGES` list in `js/scene.js` in the same order.
+
 ## Preview locally
 
-Just open `index.html` directly in a browser:
-
-```bash
-open index.html
-```
-
-Or serve it with a simple local server (recommended, avoids any `file://` quirks):
+Serve it with a simple local server:
 
 ```bash
 python3 -m http.server 8000
 ```
 
-Then visit `http://localhost:8000`.
+Then visit `http://localhost:8000`. An internet connection is needed for the fonts and Three.js.
 
-## Adding your real content
+## Contact form and booking
 
-- **Résumé** - replace `assets/resume.pdf` with your real CV PDF, keeping the same filename. The nav and hero/contact buttons already point at this path and will download it as `Igor Stojanov - CV.pdf`.
-
-The hero is intentionally text-only (no headshot slot) by design choice.
-
-## Wiring up the contact form (Formspree)
-
-The contact form posts to Formspree so it works without any backend of your own:
-
-1. Create a free form at [formspree.io](https://formspree.io) and grab its endpoint (looks like `https://formspree.io/f/abcdwxyz`).
-2. In `index.html`, find the `<form id="contactForm" ... action="https://formspree.io/f/YOUR_FORMSPREE_ENDPOINT">` and replace `YOUR_FORMSPREE_ENDPOINT` with your real endpoint id.
-
-That's the only change needed - the form already does client-side validation and shows an inline success/error state via JavaScript (`js/main.js`), with no page reload.
-
-## Wiring up "Book a Call" (Calendly)
-
-The contact section has a "Book a Call" banner linking out to Calendly:
-
-1. Create a free Calendly account at [calendly.com](https://calendly.com) (the free tier covers one event type with unlimited bookings, no credit card required) and set up an event (e.g. a 15/30-minute call).
-2. Copy your event's booking link (looks like `https://calendly.com/your-username/15min`).
-3. In `index.html`, find `<a class="book-call" href="https://calendly.com/YOUR_CALENDLY_LINK" ...>` and replace `YOUR_CALENDLY_LINK` with your real link.
-
-No other code changes needed - it's a plain link that opens in a new tab.
+- The form posts to Formspree (endpoint in the `<form action>` in `index.html`) and shows a toast for success or error, with no page reload.
+- "Book a 30-minute call" links out to Calendly.
 
 ## Deploying
 
-**Netlify (recommended)** - the simplest option for a static site like this. Either drag-and-drop the project folder onto [app.netlify.com/drop](https://app.netlify.com/drop), or connect the repo in the Netlify dashboard; there's no build command and no output directory to configure since the site is already static.
-
-**GitHub Pages** - push this folder to a GitHub repo, then enable Pages in the repo's Settings → Pages, pointing it at the `main` branch root. The site will be live at `https://<username>.github.io/<repo>/`.
-
-**Vercel** - import the repo at [vercel.com/new](https://vercel.com/new) and deploy with the "Other" framework preset (no build step); Vercel will serve the static files as-is.
+GitHub Pages serves the `main` branch root. Pushing to `main` updates the live site within a minute or two.

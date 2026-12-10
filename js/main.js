@@ -174,10 +174,10 @@ function initContactForm() {
         showToast('Message sent', "Thanks - I'll get back to you soon.", 'success');
         form.reset();
       } else {
-        showToast('Something went wrong', 'Please email me directly instead.', 'error');
+        showToast('Message not sent', 'Try again, or reach me on LinkedIn or Telegram.', 'error');
       }
     } catch (err) {
-      showToast('Something went wrong', 'Please email me directly instead.', 'error');
+      showToast('Message not sent', 'Try again, or reach me on LinkedIn or Telegram.', 'error');
     } finally {
       submitBtn.disabled = false;
       submitBtn.textContent = 'Send message';
