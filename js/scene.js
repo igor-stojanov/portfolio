@@ -27,13 +27,21 @@
   });
 
   const GLYPHS = 'ABCDEFGHJKLMNPQRSTUVWXYZ0123456789/_';
+  // Plays once per visit. Screen readers get the real text, not the scramble.
   function decode(el) {
-    const text = el.dataset.text || (el.dataset.text = el.textContent);
+    if (el.dataset.decoded) return;
+    el.dataset.decoded = '1';
+    const text = el.textContent;
+    el.textContent = '';
+    el.appendChild(document.createElement('span')).className = 'sr-only';
+    el.firstChild.textContent = text;
+    const visual = el.appendChild(document.createElement('span'));
+    visual.setAttribute('aria-hidden', 'true');
     const start = performance.now();
     (function frame(now) {
       const t = clamp((now - start) / 700);
       const solved = Math.floor(t * text.length);
-      el.textContent = [...text]
+      visual.textContent = [...text]
         .map((c, i) => (i < solved || c === ' ' ? c : GLYPHS[Math.floor(Math.random() * GLYPHS.length)]))
         .join('');
       if (t < 1) requestAnimationFrame(frame);
@@ -102,6 +110,31 @@
     }
   }
 
+  // In reading sections, the item nearest the reading line is the one its
+  // shape highlights (data-focus = index of the node in that shape).
+  const focusGroups = stages.map((el) => [...el.querySelectorAll('[data-focus]')]);
+  const focusByStage = stages.map(() => -1);
+  function updateFocus() {
+    const line = window.innerHeight * 0.42;
+    focusGroups.forEach((items, i) => {
+      if (!items.length) return;
+      let best = null;
+      let bestDistance = Infinity;
+      if (Math.abs(target - i) < 0.6) {
+        items.forEach((item) => {
+          const r = item.getBoundingClientRect();
+          const distance = r.top > line ? r.top - line : r.bottom < line ? line - r.bottom : 0;
+          if (distance < bestDistance) {
+            bestDistance = distance;
+            best = item;
+          }
+        });
+      }
+      items.forEach((item) => item.classList.toggle('is-focus', item === best));
+      focusByStage[i] = best ? Number(best.dataset.focus) : -1;
+    });
+  }
+
   let target = 0;
   function onScroll() {
     const y = window.scrollY;
@@ -114,11 +147,11 @@
       if (shown > 0.35 && !h.shown) {
         h.shown = true;
         if (!reduceMotion) h.hud.querySelectorAll('[data-decode]').forEach(decode);
-      } else if (shown === 0) {
-        h.shown = false;
       }
       if (h.mode) updateSteps(h, clamp((y - h.el.offsetTop) / (h.el.offsetHeight - vh)));
     });
+
+    updateFocus();
 
     const current = Math.round(target);
     chapterLinks.forEach((a) => {
@@ -191,11 +224,11 @@
 
   const NODES = [
     { name: 'query', p: [-4.5, 0.3, 0.4], r: 0.34 },
-    { name: 'planner', p: [-2.4, 1.7, -0.6], r: 0.52 },
+    { name: 'planner', p: [-2.4, 1.7, -0.6], r: 0.52, href: '#researchagent' },
     { name: 'LLM', p: [0.0, 0.1, 0.2], r: 1.15 },
-    { name: 'retriever', p: [-2.1, -1.5, 0.8], r: 0.5 },
-    { name: 'vector store', p: [0.5, -2.5, -0.7], r: 0.56 },
-    { name: 'tools', p: [2.5, 1.7, 0.3], r: 0.5 },
+    { name: 'retriever', p: [-2.1, -1.5, 0.8], r: 0.5, href: '#docchat' },
+    { name: 'vector store', p: [0.5, -2.5, -0.7], r: 0.56, href: '#docchat' },
+    { name: 'tools', p: [2.5, 1.7, 0.3], r: 0.5, href: '#researchagent' },
     { name: 'memory', p: [0.5, 2.5, -1.2], r: 0.4 },
     { name: 'guardrails', p: [2.6, -1.4, 0.9], r: 0.42 },
     { name: 'answer', p: [4.5, -0.1, -0.2], r: 0.34 }
@@ -229,7 +262,7 @@
       s.pos.set(p, i * 3);
       s.tone[i] = t;
     }
-    s.labels = nodes.map((n) => ({ text: n.name, p: n.p, dx: n.r * 1.12 }));
+    s.labels = nodes.map((n) => ({ text: n.name, p: n.p, dx: n.r * 1.12, href: n.href }));
     s.glows = nodes.map((n, i) => ({ p: n.p, s: n.r * 4.2, o: i === 2 ? 0.95 : 0.6 }));
     s.lines = EDGES.map(([a, b]) => [nodes[a].p, nodes[b].p]);
     s.paths = s.lines.map((pts) => ({ pts, n: 2 }));
@@ -606,7 +639,7 @@
 
   // drift: how loose the particles float. flow: a reading stage, shape sits beside the text.
   const STAGES = [
-    { build: buildNet, drift: 1, portraitScale: 0.85, portraitY: 1.3, narrowY: -0.6 },
+    { build: buildNet, drift: 1, portraitScale: 0.85, portraitY: 1.55, narrowY: 0.35, wideY: 0.55 },
     { build: buildDoc, drift: 0.35, portraitScale: 0.7 },
     { build: buildLoop, drift: 0.8, portraitScale: 0.74, portraitY: 0.3 },
     { build: buildVault, drift: 0.5, flow: true },
@@ -810,7 +843,7 @@
           sprite.scale.setScalar(g.s);
           sprite.renderOrder = -1;
           decor.add(sprite);
-          return { sprite, o: g.o };
+          return { sprite, o: g.o, s: g.s, level: 0 };
         });
 
         let lines = null;
@@ -836,7 +869,12 @@
         const labels = sh.labels.map((l) => {
           const el = document.createElement('span');
           el.className = 'node-label';
-          el.appendChild(document.createElement('span')).textContent = l.text;
+          const plate = el.appendChild(document.createElement(l.href ? 'a' : 'span'));
+          plate.textContent = l.text;
+          if (l.href) {
+            plate.href = l.href;
+            plate.tabIndex = -1; // a pointer shortcut; keyboard users have the section menu
+          }
           labelRoot.appendChild(el);
           return { el, p: l.p, dx: l.dx || 0 };
         });
@@ -890,7 +928,7 @@
       if (portrait) return { x: 0, y: st.portraitY || 0, s: Math.min(0.8, visW / 7) * (st.portraitScale || 1), dim: 0 };
       // tablets and small laptops: leave room for the interface in the corners
       if (!wideQuery.matches) return { x: 0, y: st.narrowY || 0, s: Math.min(1, visW / 13) * 0.82, dim: 0 };
-      return { x: 0, y: 0, s: Math.min(1, visW / 13), dim: 0 };
+      return { x: 0, y: st.wideY || 0, s: Math.min(1, visW / 13), dim: 0 };
     }
 
     const mouse = { x: 9, y: 9 };
@@ -904,6 +942,7 @@
     const v = new THREE.Vector3();
     function placeLabel(el, point, offset, opacity) {
       el.style.opacity = opacity;
+      el.classList.toggle('is-live', opacity > 0.5);
       if (opacity <= 0) return;
       v.set(point[0] + offset, point[1], point[2]).applyMatrix4(world.matrixWorld).project(camera);
       const x = (v.x * 0.5 + 0.5) * canvas.clientWidth;
@@ -955,11 +994,21 @@
       world.updateMatrixWorld();
 
       const introGate = clamp((uniforms.uIntro.value - 0.65) / 0.35);
+      if (introGate >= 1) document.documentElement.classList.add('scene-ready');
       const labelFade = clamp(1 - dim * 1.7);
       decorations.forEach((d, i) => {
         let w = clamp(1 - Math.abs(m - i) * 2.5);
         if (i === 0) w *= introGate;
-        d.glows.forEach((g) => { g.sprite.material.opacity = w * g.o * (1 - dim * 0.6); });
+        const focus = focusByStage[i];
+        d.glows.forEach((g, j) => {
+          // the node matching the text being read swells and brightens, the rest step back
+          const goal = focus < 0 ? 0 : focus === j ? 1 : -1;
+          g.level += (goal - g.level) * ease;
+          const up = Math.max(g.level, 0);
+          const down = Math.max(-g.level, 0);
+          g.sprite.material.opacity = w * g.o * (1 + up * 0.6 - down * 0.55) * (1 - dim * 0.6);
+          g.sprite.scale.setScalar(g.s * (1 + up * 0.4));
+        });
         if (d.lines) d.lines.material.opacity = w * 0.28 * (1 - dim);
         if (d.pulses) {
           d.pulses.obj.material.opacity = reduceMotion ? 0 : w * (1 - dim * 0.6);
@@ -974,12 +1023,18 @@
             d.pulses.obj.geometry.attributes.position.needsUpdate = true;
           }
         }
-        d.labels.forEach((l) => placeLabel(l.el, l.p, l.dx, w * labelFade));
+        d.labels.forEach((l, j) => {
+          l.el.classList.toggle('is-focus', focus === j);
+          placeLabel(l.el, l.p, l.dx, w * labelFade * (focus >= 0 && focus !== j ? 0.55 : 1));
+        });
       });
 
       renderer.render(scene, camera);
     });
   }
+
+  // If the scene is slow to arrive, the text does not wait for it.
+  setTimeout(() => document.documentElement.classList.add('scene-ready'), 5000);
 
   start().catch((error) => {
     console.error('3D scene unavailable:', error);

@@ -2,7 +2,7 @@
   --haze: #d6dae1;
   --fog: #b9bec9;
   --shade: #99a0ae;
-  --slate: #3a4254;
+  --slate: #2a3040;
   --ink: #121723;
   --white: #ffffff;
   --night: rgba(15, 20, 32, 0.94);
@@ -34,6 +34,8 @@ button { font: inherit; color: inherit; background-color: transparent; border: 0
 .skip-link { position: fixed; left: -999px; top: 8px; z-index: 40; background: var(--ink); color: var(--white); padding: 8px 12px; }
 .skip-link:focus { left: 8px; }
 
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
 /* ---------- Scene ---------- */
 
 #scene {
@@ -46,12 +48,12 @@ button { font: inherit; color: inherit; background-color: transparent; border: 0
   background: radial-gradient(120% 95% at 50% 42%, var(--haze) 0%, var(--fog) 52%, var(--shade) 100%);
 }
 
-.node-labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
+.node-labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 4; }
 .node-label {
   position: absolute;
   left: 0;
   top: 0;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   white-space: nowrap;
   padding-left: 18px;
@@ -67,12 +69,19 @@ button { font: inherit; color: inherit; background-color: transparent; border: 0
   background: currentColor;
 }
 /* A pale plate keeps the name readable over particles, lines and pages */
-.node-label span {
+.node-label span,
+.node-label a {
   display: inline-block;
   padding: 1px 6px;
   background: rgba(220, 224, 231, 0.9);
   box-shadow: inset 0 0 0 1px rgba(18, 23, 35, 0.18);
+  transition: background-color 0.2s, color 0.2s;
 }
+/* the node that matches the text being read, and graph nodes that lead to a project */
+.node-label.is-focus span,
+.node-label a:hover { background: var(--ink); color: var(--white); }
+.node-label.is-live a { pointer-events: auto; }
+.node-label a::after { content: " ↓"; }
 
 /* ---------- Persistent interface ---------- */
 
@@ -97,7 +106,7 @@ button { font: inherit; color: inherit; background-color: transparent; border: 0
 .bracket {
   --c: linear-gradient(currentColor, currentColor);
   display: inline-block;
-  padding: 10px 18px;
+  padding: 11px 18px;
   font-weight: 500;
   background:
     var(--c) left top / 9px 1.5px, var(--c) left top / 1.5px 9px,
@@ -110,16 +119,16 @@ button { font: inherit; color: inherit; background-color: transparent; border: 0
 .bracket:disabled { opacity: 0.55; cursor: progress; }
 .detail .bracket:hover { background-color: rgba(255, 255, 255, 0.1); }
 
-.slashes { font-size: 13px; font-weight: 500; color: var(--slate); }
+.slashes { font-size: 14px; font-weight: 500; color: var(--slate); }
 
 .ext { font-weight: 500; }
 .ext:hover { text-decoration: underline; text-underline-offset: 4px; }
 
-.brackets { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 13px; }
+.brackets { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 14px; }
 .brackets li::before { content: "["; }
 .brackets li::after { content: "]"; }
 
-.meta { color: var(--slate); font-size: 13px; }
+.meta { color: var(--slate); font-size: 14px; }
 
 /* ---------- Stages ---------- */
 
@@ -128,12 +137,28 @@ button { font: inherit; color: inherit; background-color: transparent; border: 0
 .hero { position: relative; height: 100vh; height: 100svh; }
 .hero .hud { position: relative; height: 100%; }
 .manifesto { position: absolute; top: var(--edge); right: var(--edge); width: min(280px, 30vw); text-align: right; }
-.manifesto > p + p { margin-top: 14px; }
-.readout { margin-top: 22px; display: grid; gap: 4px; text-align: left; }
+.readout { display: grid; gap: 4px; text-align: left; }
 .readout div { display: flex; justify-content: space-between; gap: 16px; padding-top: 4px; border-top: 1px solid rgba(18, 23, 35, 0.3); }
 .readout dt { color: var(--slate); }
 .readout dd { font-weight: 600; white-space: nowrap; }
-.scroll-hint { position: absolute; left: 50%; bottom: var(--edge); transform: translateX(-50%); font-weight: 500; }
+.scroll-hint { position: absolute; right: var(--edge); bottom: calc(var(--edge) + 64px); font-weight: 500; }
+
+/* The one stated sentence of the page. It arrives once the graph has formed. */
+.pitch {
+  position: absolute;
+  left: 24vw;
+  bottom: var(--edge);
+  width: min(620px, 46vw);
+  font-size: clamp(1.3rem, 2vw, 1.85rem);
+  font-weight: 500;
+  line-height: 1.28;
+  letter-spacing: -0.015em;
+}
+.pitch, .readout, .scroll-hint { opacity: 0; transform: translateY(10px); transition: opacity 0.9s ease, transform 0.9s ease; }
+.readout { transition-delay: 0.25s; }
+.scroll-hint { transition-delay: 0.5s; }
+.scene-ready .pitch, .scene-ready .readout, .scene-ready .scroll-hint,
+.no-webgl .pitch, .no-webgl .readout, .no-webgl .scroll-hint { opacity: 1; transform: none; }
 
 /* Pinned project stages: the interface holds still while the scene plays */
 .pinned { position: relative; height: 280vh; }
@@ -164,9 +189,9 @@ button { font: inherit; color: inherit; background-color: transparent; border: 0
 
 .pipeline { position: absolute; top: 30%; right: var(--edge); text-align: right; }
 .steps { margin-top: 10px; }
-.steps li { color: var(--slate); opacity: 0.55; transition: opacity 0.25s; }
-.steps li.is-done { opacity: 1; }
-.steps li.is-current { opacity: 1; color: var(--ink); font-weight: 600; }
+.steps li { color: var(--slate); }
+.steps li.is-done { color: var(--ink); }
+.steps li.is-current { color: var(--ink); font-weight: 600; }
 .steps li.is-current::before { content: "> "; }
 .iteration { margin-top: 12px; padding-top: 6px; border-top: 1px solid rgba(18, 23, 35, 0.3); color: var(--slate); }
 
@@ -198,6 +223,10 @@ button { font: inherit; color: inherit; background-color: transparent; border: 0
   background: var(--ink);
 }
 .timeline .meta { margin: 0 0 2px; }
+.timeline li.is-focus::before { background: var(--white); box-shadow: 0 0 0 1.5px var(--ink); }
+.entries > li.is-focus h3::before,
+.groups > div.is-focus .group-name::before { content: "> "; }
+.group-name { font-size: 14px; font-weight: 600; }
 .timeline h3 { margin-bottom: 6px; }
 
 .groups { margin-top: 30px; display: grid; gap: 22px; }
@@ -229,7 +258,7 @@ button { font: inherit; color: inherit; background-color: transparent; border: 0
 .form-row textarea:focus-visible { outline-offset: 2px; background: rgba(255, 255, 255, 0.7); }
 .form-row.has-error input,
 .form-row.has-error textarea { border-color: var(--bad); }
-.field-error { display: block; color: var(--bad); font-size: 12px; font-weight: 500; }
+.field-error { display: block; color: var(--bad); font-size: 13px; font-weight: 500; }
 .field-error:not(:empty) { margin-top: 4px; }
 .contact-form > .bracket { justify-self: start; background-color: rgba(255, 255, 255, 0.3); }
 .contact-form > .bracket:hover { background-color: rgba(255, 255, 255, 0.65); }
@@ -238,7 +267,7 @@ button { font: inherit; color: inherit; background-color: transparent; border: 0
 .contact-alt .slashes + .bracket { background-color: rgba(255, 255, 255, 0.3); }
 .contact-alt h3:not(:first-child) { margin-top: 20px; }
 .link-row { display: flex; flex-wrap: wrap; gap: 6px 20px; }
-.colophon { margin-top: 72px; color: var(--slate); font-size: 12px; }
+.colophon { margin-top: 72px; color: var(--slate); font-size: 13px; }
 
 .toast {
   position: fixed;
@@ -258,7 +287,7 @@ button { font: inherit; color: inherit; background-color: transparent; border: 0
 .toast.is-visible { opacity: 1; transform: none; }
 .toast-title { font-weight: 600; }
 .toast-title::before { margin-right: 8px; }
-.toast-message { color: var(--mist); font-size: 13px; }
+.toast-message { color: var(--mist); font-size: 14px; }
 .toast-close { position: absolute; top: 6px; right: 12px; font-size: 20px; line-height: 1; opacity: 0.7; }
 .toast-close:hover { opacity: 1; }
 .toast[data-state="success"] { border-left-color: var(--ok); }
@@ -295,14 +324,16 @@ button { font: inherit; color: inherit; background-color: transparent; border: 0
   .column { margin: 0 var(--edge); width: auto; max-width: 600px; }
   .flow { padding-top: 0; }
   .dock .bracket { background-color: rgba(214, 218, 225, 0.82); }
+  .pitch { left: var(--edge); width: min(560px, 58vw); }
 }
 
 @media (max-width: 767px) {
-  body { font-size: 13px; }
+  body { font-size: 14px; }
   .dock { left: var(--edge); justify-content: space-between; }
-  .manifesto { top: auto; left: var(--edge); right: var(--edge); bottom: calc(var(--edge) + 92px); width: auto; text-align: left; }
-  .manifesto .slashes { display: none; }
-  .readout { margin-top: 14px; grid-template-columns: 1fr 1fr; column-gap: 18px; }
+  .hero .hud { display: flex; flex-direction: column; justify-content: flex-end; gap: 16px; padding: 0 var(--edge) calc(var(--edge) + 74px); }
+  .pitch, .manifesto { position: static; width: auto; text-align: left; }
+  .pitch { font-size: 1.15rem; font-weight: 600; }
+  .readout { grid-template-columns: 1fr 1fr; column-gap: 18px; }
   .scroll-hint { display: none; }
   .tag-name { top: 92px; width: 74vw; }
   .tag-name::after { display: none; }
@@ -316,7 +347,8 @@ button { font: inherit; color: inherit; background-color: transparent; border: 0
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .steps li, .toast { transition: none; }
+  .toast { transition: none; }
+  .pitch, .readout, .scroll-hint { transition: none; }
 }
 
 /* Without WebGL the interface still reads on the gradient */
